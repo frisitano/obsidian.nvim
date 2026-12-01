@@ -67,21 +67,22 @@ T["all exits clear process and allow same-process retry"] = function()
     end,
   }
   local dir = "/tmp/managed-sync"
-  for _, code in ipairs { 2, 1, 0 } do
+  for _, outcome in ipairs { { 2, 0 }, { 1, 0 }, { 0, 0 }, { 0, 15 } } do
+    local code, signal = unpack(outcome)
     backend.start(dir)
     assert(runner.procs[dir], "continuous child must be tracked")
     callbacks[spawns] {
       code = code,
-      signal = 0,
+      signal = signal,
       stderr = code == 2 and 'No account logged in. Run "ob login" first.' or "",
     }
     h.wait(function()
       return runner.procs[dir] == nil
     end, { desc = "child exit cleanup" })
     eq(code, runner.exits[dir].code)
-    eq(code == 0 and "paused" or "error", status.state.kind)
+    eq(code == 0 and signal == 0 and "paused" or "error", status.state.kind)
   end
-  eq(3, spawns)
+  eq(4, spawns)
 end
 T["pause keeps ownership until actual child exit and ignores stale exits"] = function()
   local callbacks = {}

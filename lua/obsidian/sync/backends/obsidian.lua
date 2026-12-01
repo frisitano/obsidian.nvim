@@ -54,7 +54,8 @@ function M.start(dir, opts)
     runner.procs[dir] = nil
     runner.stopping[dir] = nil
     runner.exits[dir] = { code = out.code, signal = out.signal }
-    status.set((stopping or out.code == 0) and "paused" or "error")
+    local successful = out.code == 0 and (out.signal or 0) == 0
+    status.set((stopping or successful) and "paused" or "error")
     return not stopping
   end
   local ok, result = pcall(client.run_async, "sync", { continuous = true }, {
