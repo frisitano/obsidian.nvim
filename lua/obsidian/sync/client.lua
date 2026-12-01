@@ -6,6 +6,10 @@ local log = require "obsidian.log"
 ---@field cli obsidian.cli.CLI?  -- CLI instance, if available
 local M = {}
 
+local function noninteractive()
+  return Obsidian and Obsidian.opts and Obsidian.opts.sync and Obsidian.opts.sync.noninteractive == true
+end
+
 ---@class obsidian.sync.LocalVault
 ---@field hash string
 ---@field host string
@@ -67,6 +71,10 @@ local function ensure_cli()
   local CLI = require "obsidian.cli"
   if M.cmd then
     return CLI.new(M.cmd)
+  end
+  if noninteractive() then
+    log.err "Obsidian CLI missing; install it through the managed configuration."
+    return nil
   end
   if api.confirm "Obsidian CLI not found. Would you like to install it locally for obsidian.nvim?" == "Yes" then
     local success, new_cmd = install_local_cli()
@@ -174,6 +182,10 @@ function M.run(subcmd, flags)
 
   local out = M.cli:run_sync(subcmd, flags)
   if is_not_logged_in(out) then
+    if noninteractive() then
+      log.err "Obsidian Sync authentication required; authenticate explicitly outside the backend."
+      return out
+    end
     if api.confirm "Not logged in, login to your obsidian account?" == "Yes" then
       local success = M.login()
       if success then
@@ -202,7 +214,7 @@ end
 ---@param flags table<string, string|boolean>|?
 ---@param sys_opts vim.SystemOpts|?
 ---@param callback fun(out: vim.SystemCompleted)
----@param opts { silent: boolean? }?
+---@param opts { silent: boolean?, on_exit?: fun(out: vim.SystemCompleted): boolean? }?
 ---@return vim.SystemObj|nil
 function M.run_async(subcmd, flags, sys_opts, callback, opts)
   if not M.cli then
@@ -217,7 +229,16 @@ function M.run_async(subcmd, flags, sys_opts, callback, opts)
     flags,
     sys_opts,
     vim.schedule_wrap(function(out)
+      -- Lifecycle observers see every actual child exit, including auth failures.
+      -- Do not spawn an untracked login retry for a lifecycle-managed process.
+      if opts.on_exit and opts.on_exit(out) == false then
+        return
+      end
       if is_not_logged_in(out) then
+        if noninteractive() or opts.on_exit then
+          log.err "Obsidian Sync authentication required; authenticate explicitly outside the backend."
+          return
+        end
         if api.confirm "Not logged in, login to your obsidian account?" == "Yes" then
           local success = M.login()
           if success then
@@ -260,6 +281,10 @@ local invalidate_cache
 ---@param password string|?
 ---@return boolean
 function M.login(email, password)
+  if noninteractive() then
+    log.err "Interactive login is disabled for this backend."
+    return false
+  end
   email = email or api.input "Email"
   password = password or vim.fn.inputsecret "Password: "
 
@@ -306,7 +331,12 @@ function M.setup(vault, path, opts)
   end
 
   local out = M.run("sync-setup", args)
-  if is_encryption_password_error(out) and opts.prompt_password ~= false and not args.password then
+  if
+    is_encryption_password_error(out)
+    and not noninteractive()
+    and opts.prompt_password ~= false
+    and not args.password
+  then
     local password = vim.fn.inputsecret "End-to-end encryption password: "
     if password and password ~= "" then
       args.password = password

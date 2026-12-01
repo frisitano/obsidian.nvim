@@ -444,3 +444,15 @@ schema 2 automatically rebuilds older indexer rows through normal cache startup.
 This is a generic producer capability, not a query handshake or generation token.
 Consumers must preserve dictionary markers through their own projection/transport
 boundary; the cache capability does not certify a renderer's serialization.
+
+### Managed headless Sync
+
+Set `sync.noninteractive = true` for managed backends. Missing CLI or authentication
+fails visibly without installing software, opening prompts or requesting credentials.
+Authenticate and link the vault separately using the official CLI before enabling
+continuous Sync. A failed configuration does not launch Sync. Continuous-child exit
+always releases its tracked handle; pause requests termination and retains ownership
+until the actual exit callback, so another start cannot overlap a stopping child.
+Runtime authentication errors require explicit authentication rather than spawning
+an untracked login retry. Check the existing Sync status and runner exit code; a
+ready file cache alone does not establish that continuous Sync is running.

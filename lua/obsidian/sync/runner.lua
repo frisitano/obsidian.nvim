@@ -7,6 +7,10 @@ local M = {}
 ---@type table<string, vim.SystemObj>
 M.procs = {}
 
+-- Keep the handle until its actual exit; a TERM request is not process exit.
+M.stopping = {}
+M.exits = {}
+
 ---@type table<string, string[]>
 M.logs = {}
 

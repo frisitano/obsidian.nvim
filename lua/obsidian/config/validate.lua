@@ -253,6 +253,7 @@ local function validate_sync(errors, opts)
   end
   fields(errors, "sync", sync, {
     { "enabled", "boolean" },
+    { "noninteractive", "boolean" },
     { "backend", "string" },
     { "trigger", one_of(sync_triggers), choices(sync_triggers) },
     { "mode", one_of(sync_modes), choices(sync_modes) },

@@ -224,4 +224,21 @@ T["overwrite into newly ignored destination invalidates its older row"] = functi
   eq(nil, cache.files.find(old_path))
   eq(nil, cache.files.find(new_path))
 end
+T["directory arrivals moves and deletion maintain descendant rows"] = function()
+  start()
+  local old = tostring(dir / "arriving")
+  local file = write("arriving/deep/N.md", "---\nstatus: fresh\n---\n")
+  write("arriving/data.yaml", "key: value")
+  event(old, vim.lsp.protocol.FileChangeType.Created)
+  eq("fresh", cache.notes.find(file).properties.status)
+  local moved = tostring(dir / "moved")
+  assert(vim.uv.fs_rename(old, moved))
+  require("obsidian.lsp.watchfiles").handle { { type = "renamed", old_path = old, new_path = moved } }
+  eq(nil, cache.files.find(file))
+  assert(cache.files.find(moved .. "/deep/N.md"), "moved descendant must be indexed")
+  vim.fn.delete(moved, "rf")
+  event(moved, vim.lsp.protocol.FileChangeType.Deleted)
+  eq(0, vim.tbl_count(cache.files.all()))
+end
+
 return T

@@ -229,8 +229,32 @@ local function remove_one(abs_path)
   if not state then
     return
   end
-  state.backend:delete(vim.fs.normalize(abs_path))
+  abs_path = vim.fs.normalize(abs_path)
+  -- Directory delete events may omit individual children on either platform.
+  for path in pairs(state.backend:all()) do
+    if path == abs_path or vim.startswith(path, abs_path .. "/") then
+      state.backend:delete(path)
+    end
+  end
   schedule_flush()
+end
+
+---@param path string
+local function reindex_tree(path)
+  local stat = vim.uv.fs_lstat(path)
+  if not stat or stat.type ~= "directory" then
+    return reindex_one(path)
+  end
+  if not is_in_vault(path) or is_internal(path) or is_ignored(path) then
+    return
+  end
+  for _, file in
+    ipairs(vim.fs.find(function()
+      return true
+    end, { path = path, type = "file", limit = math.huge }))
+  do
+    reindex_one(file)
+  end
 end
 
 ---@param old_path string
@@ -241,6 +265,12 @@ local function rename_one(old_path, new_path)
   end
   old_path = vim.fs.normalize(old_path)
   new_path = vim.fs.normalize(new_path)
+  local stat = vim.uv.fs_lstat(new_path)
+  if stat and stat.type == "directory" then
+    remove_one(old_path)
+    reindex_tree(new_path)
+    return
+  end
   local kind = filetypes.kind(new_path) or "file"
   if not is_in_vault(new_path) or is_internal(new_path) or is_ignored(new_path) then
     state.backend:delete(old_path)
@@ -282,7 +312,7 @@ local function on_events(events)
       or ev.type == FileChangeType.Changed
     then
       if path then
-        reindex_one(path)
+        reindex_tree(path)
       end
     elseif ev.type == "deleted" or ev.type == FileChangeType.Deleted then
       if path then

@@ -41,10 +41,6 @@ end
 
 ---@param kind obsidian.sync.StatusKind
 local function set(kind)
-  if kind == "syncing" and state.kind == "paused" then -- HACK:
-    return
-  end
-
   state.kind = kind
   local icon = (kind and sync_icons[kind]) or ""
   state.icon = icon

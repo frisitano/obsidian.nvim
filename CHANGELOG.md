@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Fixed
+
+- Managed noninteractive Sync avoids install/login prompts, aborts on failed configuration,
+  and tracks continuous processes through actual exit for safe pause and retry.
+- Native cache events refresh populated arriving directories and remove or rename descendant rows.
+
+
 ### Removed
 
 - Remove the optional `Obsidian render` bridge; use automatic Bases presentation or `:ObsidianBases render` from the standalone plugin.

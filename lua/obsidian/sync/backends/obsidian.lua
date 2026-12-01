@@ -39,20 +39,39 @@ function M.start(dir, opts)
     return
   end
 
-  local callback = function(out)
-    if out.code ~= 0 then
-      log.err("obsidian sync exited %s", out.stderr)
-      runner.append_log(dir, string.format("obsidian sync exited with code %s: %s", out.code, out.stderr))
-    end
+  local configured = client.set_config(dir, Obsidian.opts.sync)
+  if not configured or configured.code ~= 0 then
+    status.set "error"
+    return nil
   end
 
-  client.set_config(dir, Obsidian.opts.sync)
-
-  runner.procs[dir] = client.run_async("sync", { continuous = true }, {
+  local proc
+  local on_exit = function(out)
+    if runner.procs[dir] ~= proc then
+      return false
+    end
+    local stopping = runner.stopping[dir] == proc
+    runner.procs[dir] = nil
+    runner.stopping[dir] = nil
+    runner.exits[dir] = { code = out.code, signal = out.signal }
+    status.set((stopping or out.code == 0) and "paused" or "error")
+    return not stopping
+  end
+  local ok, result = pcall(client.run_async, "sync", { continuous = true }, {
     cwd = dir,
+    stdin = "",
     stderr = handler,
     stdout = handler,
-  }, callback, { silent = opts.silent })
+  }, function() end, { silent = opts.silent, on_exit = on_exit })
+  if not ok or not result then
+    status.set "error"
+    log.err "Could not spawn Obsidian Sync."
+    return nil
+  end
+  proc = result
+  runner.procs[dir] = proc
+  runner.exits[dir] = nil
+  status.set "syncing"
 
   vim.api.nvim_create_autocmd("VimLeavePre", {
     group = vim.api.nvim_create_augroup("obsidian-sync-" .. dir, { clear = true }),
@@ -72,8 +91,9 @@ function M.pause(dir)
   end
 
   local ok, err = pcall(function()
-    runner.procs[dir]:kill(15)
-    runner.procs[dir] = nil
+    local proc = runner.procs[dir]
+    proc:kill(15)
+    runner.stopping[dir] = proc
     runner.clear_notify_state(dir)
     status.set "paused"
   end)
@@ -104,7 +124,11 @@ function M.sync_once(dir, opts)
     return
   end
 
-  client.set_config(dir, Obsidian.opts.sync)
+  local configured = client.set_config(dir, Obsidian.opts.sync)
+  if not configured or configured.code ~= 0 then
+    status.set "error"
+    return
+  end
 
   client.run_async("sync", {}, {
     cwd = dir,

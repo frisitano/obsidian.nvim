@@ -320,6 +320,9 @@ return {
   ---
   ---@field enabled? boolean
   ---
+  ---Never prompt to install the CLI or authenticate (managed/headless use).
+  ---@field noninteractive? boolean
+  ---
   ---Which backend to use. Built-in: "obsidian" (obsidian-headless CLI).
   ---Custom backends can be added with `require("obsidian.sync").register(name, backend)`.
   ---@field backend? string
@@ -352,6 +355,7 @@ return {
   ---@field device_name? string
   sync = {
     enabled = false,
+    noninteractive = false,
     backend = "obsidian",
     trigger = "continuous",
     mode = nil,
