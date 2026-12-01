@@ -7,11 +7,44 @@ local util = {}
 
 ---@param file string
 ---@param contents string
-util.write_file = function(file, contents)
-  -- Preserve caller-provided line endings instead of Windows text-mode translation.
+---@param exclusive? boolean
+---@param root? string Nontraversing root for complete raw saves.
+util.write_file = function(file, contents, exclusive, root)
+  if root then
+    return require("obsidian.posix_write").write(file, contents, root, exclusive)
+  end
+  if exclusive then
+    local uv = vim.uv
+    local fd, open_error = uv.fs_open(file, "wx", 438)
+    assert(fd, open_error)
+    local ok, write_error = pcall(function()
+      local offset = 0
+      while offset < #contents do
+        local count, err = uv.fs_write(fd, contents:sub(offset + 1), offset)
+        assert(count and count > 0, err or "file write made no progress")
+        offset = offset + count
+      end
+    end)
+    local close_ok, closed, close_error = pcall(uv.fs_close, fd)
+    assert(ok, write_error)
+    assert(close_ok, closed)
+    if not closed then
+      error(close_error)
+    end
+    return
+  end
+  -- Binary overwrite retains existing permissions; no rename/atomicity claim.
   local fd = assert(io.open(file, "wb"))
-  fd:write(contents)
-  fd:close()
+  local ok, written, write_error = pcall(fd.write, fd, contents)
+  local close_ok, closed, close_error = pcall(fd.close, fd)
+  assert(ok, written)
+  if not written then
+    error(write_error)
+  end
+  assert(close_ok, closed)
+  if not closed then
+    error(close_error)
+  end
 end
 
 --------------------

@@ -12,6 +12,21 @@ local ignore = require "obsidian.ignore"
 local M = {}
 M.find_files = require("obsidian.cache.api").find_files
 
+---@class obsidian.cache.Capabilities
+---@field indexer_version integer Persisted rows from older indexers are rebuilt normally.
+---@field properties "authored-v1" Parsed frontmatter values, not normalized Note identity fields.
+---@field empty_maps boolean Empty mappings retain Neovim dictionary markers.
+
+---Describe the producing cache semantics, independent of labels, readiness or query generation.
+---@return obsidian.cache.Capabilities
+function M.capabilities()
+  return {
+    indexer_version = require("obsidian.cache.json_backend").INDEXER_VERSION,
+    properties = "authored-v1",
+    empty_maps = true,
+  }
+end
+
 ---@class obsidian.cache.Backend
 ---@field open fun(opts: table): obsidian.cache.Store
 
@@ -34,7 +49,7 @@ M.find_files = require("obsidian.cache.api").find_files
 ---@field stat obsidian.cache.FileStat
 ---@field aliases? string[]
 ---@field tags? string[]
----@field properties? table<string, any>
+---@field properties? table<string, any> Authored parsed frontmatter; normalized Note fields live separately.
 ---@field links_out? table[]
 ---@field tasks? table[]
 
@@ -43,7 +58,12 @@ M.find_files = require("obsidian.cache.api").find_files
 ---@field stat obsidian.cache.FileStat
 ---@field extension string
 
----@alias obsidian.cache.Row obsidian.cache.NoteRow|obsidian.cache.AttachmentRow
+---@class obsidian.cache.FileRow
+---@field kind "file"
+---@field stat obsidian.cache.FileStat
+---@field extension string
+
+---@alias obsidian.cache.Row obsidian.cache.NoteRow|obsidian.cache.AttachmentRow|obsidian.cache.FileRow
 
 ---@class obsidian.cache.HeadingRow
 ---@field path string
@@ -73,30 +93,41 @@ local generation = 0
 local FLUSH_DEBOUNCE_MS = 2000
 
 ---@param abs_path string
----@param kind "note"|"attachment"
+---@param kind "note"|"attachment"|"file"
 ---@return obsidian.cache.Row?
 local function build_row(abs_path, kind)
   if not state then
     return nil
   end
 
-  if kind == "note" then
-    return cache_note.build(abs_path, state.vault)
-  end
-
-  local stat = vim.uv.fs_stat(abs_path)
+  local stat = vim.uv.fs_lstat(abs_path)
   if not stat or stat.type ~= "file" then
     return nil
   end
-  return {
-    kind = "attachment",
-    stat = {
-      mtime_sec = stat.mtime.sec,
-      mtime_nsec = stat.mtime.nsec,
-      size = stat.size,
-    },
-    extension = filetypes.extension(abs_path),
+  local actual = vim.uv.fs_realpath(abs_path)
+  local root = vim.uv.fs_realpath(state.vault)
+  if not actual or not root or not vim.startswith(actual, root:gsub("/+$", "") .. "/") then
+    return nil
+  end
+  if kind == "note" then
+    local note = cache_note.build(abs_path, state.vault)
+    if note then
+      return note
+    end
+    -- Failed parsing removes note metadata, but not the file's existence.
+    kind = "file"
+  end
+  local metadata = {
+    ctime_sec = stat.birthtime and stat.birthtime.sec or stat.ctime.sec,
+    mtime_sec = stat.mtime.sec,
+    mtime_nsec = stat.mtime.nsec,
+    size = stat.size,
   }
+  local extension = filetypes.extension(abs_path)
+  if kind == "attachment" then
+    return { kind = "attachment", stat = metadata, extension = extension }
+  end
+  return { kind = "file", stat = metadata, extension = extension }
 end
 
 ---@param abs_path string
@@ -176,8 +207,8 @@ local function reindex_one(abs_path)
   if not is_in_vault(abs_path) then
     return
   end
-  local kind = filetypes.kind(abs_path)
-  if not kind or is_internal(abs_path) or is_ignored(abs_path) then
+  local kind = filetypes.kind(abs_path) or "file"
+  if is_internal(abs_path) or is_ignored(abs_path) then
     state.backend:delete(abs_path)
     schedule_flush()
     return
@@ -210,15 +241,17 @@ local function rename_one(old_path, new_path)
   end
   old_path = vim.fs.normalize(old_path)
   new_path = vim.fs.normalize(new_path)
-  local kind = filetypes.kind(new_path)
-  if not is_in_vault(new_path) or not kind or is_internal(new_path) or is_ignored(new_path) then
+  local kind = filetypes.kind(new_path) or "file"
+  if not is_in_vault(new_path) or is_internal(new_path) or is_ignored(new_path) then
     state.backend:delete(old_path)
+    state.backend:delete(new_path)
     schedule_flush()
     return
   end
   local row = build_row(new_path, kind)
   if not row then
     state.backend:delete(old_path)
+    state.backend:delete(new_path)
     schedule_flush()
     return
   end
@@ -277,14 +310,14 @@ end
 ---@param stat uv.fs_stat.result
 ---@return boolean
 local function entry_matches(row, path, stat)
-  local kind = filetypes.kind(path)
-  if type(row) ~= "table" or not kind or row.kind ~= kind or not stat_matches(row, stat) then
+  local kind = filetypes.kind(path) or "file"
+  if type(row) ~= "table" or row.kind ~= kind or not stat_matches(row, stat) then
     return false
   end
-  return kind ~= "attachment" or row.extension == filetypes.extension(path)
+  return kind == "note" or row.extension == filetypes.extension(path)
 end
 
----Walk vault, populate cache for all supported notes and attachments. Skips entries whose mtime/size match.
+---Populate the existing backend with all regular files, parsing only supported notes.
 ---@param force boolean? rebuild every entry regardless of stat
 local function initial_scan(force)
   if not state then
@@ -293,9 +326,6 @@ local function initial_scan(force)
   local scan_state = state
   local found = {}
   local files = vim.fs.find(function(name, dir)
-    if not filetypes.kind(name) then
-      return false
-    end
     local path = dir .. "/" .. name
     return not is_internal(path) and not is_ignored(path)
   end, { type = "file", path = scan_state.vault, limit = math.huge })
@@ -469,6 +499,30 @@ function M.shutdown()
   generation = generation + 1
 end
 
+-- Files share the same backend, readiness and mutation generation as notes.
+---@class obsidian.cache.FilesRepo
+M.files = {}
+
+---@return table<string, obsidian.cache.Row> absolute-path keyed cached rows
+function M.files.all()
+  assert(state and state.ready, "cache not ready")
+  return vim.tbl_extend("force", {}, state.backend:all())
+end
+
+---@param path string absolute path
+---@return obsidian.cache.Row?
+function M.files.find(path)
+  if state and state.ready then
+    return state.backend:get(vim.fs.normalize(path))
+  end
+end
+
+---Refresh one exact path without enumerating the vault.
+---@param path string absolute path
+function M.files.refresh(path)
+  reindex_one(path)
+end
+
 -- ──────────────────────────────────────────────────────────────────────────────
 -- Notes repository (CRUD)
 -- ──────────────────────────────────────────────────────────────────────────────
@@ -622,7 +676,7 @@ function M.notes.basename(path)
   return vim.fn.fnamemodify(path, ":t:r")
 end
 
----@param row table  must include `path`
+---@param row table Must include `path`; properties follow the authored frontmatter contract.
 function M.notes.upsert(row)
   assert(state, "cache not initialized")
   assert(row.path, "row.path required")

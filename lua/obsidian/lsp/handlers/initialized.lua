@@ -18,11 +18,19 @@ end
 
 local function watcher_registration()
   local watchers = {}
-  for _, ext in ipairs(watched_filetypes()) do
+  local cache_opts = Obsidian.opts and Obsidian.opts.cache or {}
+  if cache_opts.enabled ~= false then
     watchers[#watchers + 1] = {
-      globPattern = "**/*." .. ext,
+      globPattern = "**/*",
       kind = WatchKind.Create + WatchKind.Change + WatchKind.Delete,
     }
+  else
+    for _, ext in ipairs(watched_filetypes()) do
+      watchers[#watchers + 1] = {
+        globPattern = "**/*." .. ext,
+        kind = WatchKind.Create + WatchKind.Change + WatchKind.Delete,
+      }
+    end
   end
 
   return {

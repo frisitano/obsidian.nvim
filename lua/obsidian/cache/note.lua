@@ -75,12 +75,14 @@ function M.build(abs_path, _vault_root)
   end
   local lines = {}
   for line in fh:lines() do
-    lines[#lines + 1] = line
+    ---@cast line string
+    -- io.lines removes LF but retains CR; all parser ranges use logical lines.
+    lines[#lines + 1] = (line:gsub("\r$", ""))
   end
   fh:close()
 
   local document = Document.parse(lines)
-  local ok, note = pcall(Note.from_lines, lines, abs_path, {
+  local ok, note, _, authored = pcall(Note.from_lines, lines, abs_path, {
     collect_sections = true,
     max_lines = #lines,
     document = document,
@@ -89,13 +91,7 @@ function M.build(abs_path, _vault_root)
     return nil
   end
 
-  local properties = vim.deepcopy(note.metadata or {})
-  if #note.aliases == 0 then
-    properties.aliases = nil
-  end
-  if #note.tags == 0 then
-    properties.tags = nil
-  end
+  local properties = vim.deepcopy(authored or vim.empty_dict())
   for k, v in pairs(properties) do
     if not is_cacheable_property(v) then
       properties[k] = nil
@@ -175,9 +171,7 @@ function M.build(abs_path, _vault_root)
   if #tags_lower > 0 then
     row.tags = tags_lower
   end
-  if next(properties) ~= nil then
-    row.properties = properties
-  end
+  row.properties = properties
   if #headings > 0 then
     row.headings = headings
   end

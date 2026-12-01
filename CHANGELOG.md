@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Cache regular-file metadata through `cache.files.all/find/refresh` in the existing backend, with watch/save updates for YAML, scripts and extensionless files; retain note/attachment repositories and filetype classification.
+
 - Preserve nested cached YAML metadata and dotted/path-shaped keys, expose filesystem creation timestamps, and invalidate older cache indexes and replaced cache generations.
 
 - Follow `obsidian://` Markdown links and autolinks inside Neovim through link navigation. Supports `open`, `new`, `daily`, `unique`, `search`, and `choose-vault`, including heading/block targets, section content insertion, and tab/split opening. File-modifying links require confirmation by default; URI targets stay inside configured workspaces. See [Navigation](docs/Navigation.md#obsidian-uri-links).
@@ -20,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - JXL/JPEG XL Support.
 
 ### Fixed
+
+- Invalidate an overwritten cached destination when a rename is rejected by file, root or ignore checks, including note properties replaced by an escaping symlink.
 
 - Include explicitly supplied rendered table links in the links picker with their own source context, without changing authored backlinks.
 

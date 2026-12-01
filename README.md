@@ -395,7 +395,7 @@ We would like to thank [epwalsh](https://github.com/epwalsh) for creating this b
 Bases queries and table presentation are provided by the separate
 [obsidian-bases.nvim](https://github.com/frisitano/obsidian-bases.nvim) plugin.
 Use its automatic reading view or `:ObsidianBases render` command. This
-plugin supplies the note cache and YAML parser; it does not require Penlight,
+plugin supplies the file/note cache and YAML parser; it does not require Penlight,
 Markview, Documd or an image renderer. The standalone plugin documents its own
 prerequisites and practical Bases compatibility limits.
 
@@ -414,3 +414,33 @@ source path and link syntax. Selection uses the supplied entry context through
 native navigation. The list belongs to the current projection and is never added
 to the authored note's links or cache/backlinks. Integrations must replace it
 when their visible page/view changes and clear it for empty results.
+
+### Cached file metadata
+
+With the cache enabled, `require("obsidian.cache").files.all()` returns absolute-path-keyed rows for all nonignored regular files in the vault. `files.find(absolute_path)` reads one cached row and `files.refresh(absolute_path)` refreshes that exact saved path. These use the existing backend, readiness, watch/save events and mutation generation; query calls do not scan the filesystem. Internal configuration/Git paths, ignored paths, directories and symlink targets outside the vault are excluded. File contents are parsed only for existing supported note types.
+
+Generic rows have `kind = "file"`, `extension` (empty for extensionless files) and `stat` (`size`, `mtime_sec`, `mtime_nsec`, `ctime_sec` when available). They do not gain frontmatter/properties from YAML or script contents. Existing `cache.notes`, `cache.attachments`, picker behavior and `obsidian.filetypes` classification are unchanged. Unparseable notes may retain file metadata but never stale parsed note properties. Initial validation and explicit rebuild still enumerate the vault through the same cache; expanding the domain increases their metadata/storage work.
+
+
+### Cached authored properties
+
+Indexed note `row.properties` stores authored parsed frontmatter, including the
+presence and original values of `id`, `tags`, and `aliases`. Missing fields remain
+absent; explicit nulls remain present. Empty mappings use Neovim dictionary markers
+and remain distinct from empty lists. This is parsed YAML data, not raw text or a
+promise of full YAML/schema validation. Existing cache recursion and numeric
+representation limits still apply.
+
+`Note` identity/alias/tag accessors keep their normalized navigation behavior;
+`Note.from_cache` reuses the same validators without opening the file. Compact
+row identity/aliases and normalized body-plus-frontmatter tags remain separate
+from authored properties. Direct cache upsert/update callers must supply authored
+properties; the module capability is not provenance authentication.
+
+`require("obsidian.cache").capabilities()` returns fresh metadata:
+`{ indexer_version = 11, properties = "authored-v1", empty_maps = true }`.
+The version comes from the persistence indexer constant. Existing JSON envelope
+schema 2 automatically rebuilds older indexer rows through normal cache startup.
+This is a generic producer capability, not a query handshake or generation token.
+Consumers must preserve dictionary markers through their own projection/transport
+boundary; the cache capability does not certify a renderer's serialization.
