@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Support complete-byte confined raw saves and exclusive creation without reconstructing frontmatter or body.
+
 - Use the active workspace for both daily note paths and settings after `:Obsidian workspace`.
 - Avoid argument-limit and stack-overflow failures when searching properties across large vaults with caching disabled.
 

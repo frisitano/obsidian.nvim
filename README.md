@@ -65,6 +65,12 @@ Vault-wide block candidates are indexed in memory on first use and updated per n
 
 🔄 **Sync:** [Sync](https://obsidian-nvim.github.io/obsidian.nvim/Sync) support for [Obsidian Sync](https://obsidian.md/help/sync).
 
+### Complete Markdown saves
+
+`Note:save` accepts complete `raw_content` bytes under an explicit confined root,
+with exclusive creation and modified-buffer refusal. Ordinary saves retain the
+existing writer. See [Native save](docs/native-save.md) for platform and failure limits.
+
 ### Keymaps
 
 - `smart_action`, bind to `<CR>` will:
