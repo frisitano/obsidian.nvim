@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Native `:Obsidian bases`, `bases` configuration and modular `obsidian.bases` table queries/reading views with interpreted expressions, source-aware navigation and optional Markview presentation.
+
 - Expose authored frontmatter cache capabilities and a shared all-file cache API with directory-event refresh, deletion and rename handling.
 - Support complete-byte confined raw saves and exclusive creation without reconstructing frontmatter or body.
 

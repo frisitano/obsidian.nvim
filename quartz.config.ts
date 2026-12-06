@@ -10,7 +10,7 @@ const config: QuartzConfig = {
     analytics: null,
     locale: "en-US",
     baseUrl: "obsidian-nvim.github.io/obsidian.nvim",
-    ignorePatterns: ["private", "templates", ".obsidian"],
+    ignorePatterns: ["private", "templates", ".obsidian", "source/**"],
     defaultDateType: "modified",
     theme: {
       fontOrigin: "googleFonts",

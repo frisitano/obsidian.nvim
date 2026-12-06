@@ -289,6 +289,8 @@ M.register("quick_switch", { nargs = "?" })
 
 M.register("rebuild_cache", { nargs = 0 })
 
+M.register("bases", { nargs = 0 })
+
 M.register("workspace", { nargs = "?" })
 
 M.register("help", { nargs = "?", complete = help_complete })

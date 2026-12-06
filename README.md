@@ -65,6 +65,18 @@ Vault-wide block candidates are indexed in memory on first use and updated per n
 
 🔄 **Sync:** [Sync](https://obsidian-nvim.github.io/obsidian.nvim/Sync) support for [Obsidian Sync](https://obsidian.md/help/sync).
 
+### Bases tables
+
+`:Obsidian bases` opens table queries from `.base` files, `base` fences and saved
+view embeds in a source-preserving reading buffer. Enable `cache.enabled` and
+provide Penlight 1.15.0 for Lua 5.1; Markview is optional. Native configuration
+`bases = { auto_render = false, renderer = "auto", page_size = 20, max_width = 32 }`
+keeps automatic reading opt-in. `require("obsidian.bases").parse/query/render`
+provides the Lua API. Queries retain the selected modular engine's note-only cache
+domain; the separate all-file cache API does not silently broaden it. This is a
+bounded compatible table subset, not Desktop Bases or a cell editor. See the
+[Bases guide](docs/Bases.md) for setup, language, navigation and resource limits.
+
 ### Authored cache and source-preserving views
 
 The existing cache retains authored frontmatter values separately from normalized
@@ -285,6 +297,11 @@ require("obsidian").setup {
 To configure obsidian.nvim, pass your custom options that are _different_ from [default options](https://github.com/obsidian-nvim/obsidian.nvim/blob/main/lua/obsidian/config/default.lua) to `require"obsidian".setup()`.
 
 ## 🤝 Contributing
+
+Full editable guides live under `docs/source/`; reader-facing Markdown under
+`docs/` is generated. Run `make docs` with Python 3, documd 6 and FFmpeg available
+to regenerate the guide and white-backed diagram exports. The renderer also
+handles prose-only source documents. These tools are development dependencies.
 
 Please read the [CONTRIBUTING](https://github.com/obsidian-nvim/obsidian.nvim/blob/main/CONTRIBUTING.md) guide before submitting a pull request.
 

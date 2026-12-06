@@ -96,6 +96,7 @@ local sync_config_categories = vim.tbl_values(types.SyncConfigCategory)
 local config_sections = {
   "attachments",
   "backlinks",
+  "bases",
   "cache",
   "checkbox",
   "comment",
@@ -463,6 +464,30 @@ function M.validate(opts, skip_workspace_overrides)
 
   nested_fields(errors, "comment", opts.comment, { { "enabled", "boolean" } })
   nested_fields(errors, "slides", opts.slides, { { "enabled", "boolean" } })
+  nested_fields(errors, "bases", opts.bases, {
+    { "auto_render", "boolean" },
+    {
+      "renderer",
+      function(value)
+        return vim.tbl_contains({ "auto", "plain", "markview" }, value)
+      end,
+      "auto, plain or markview",
+    },
+    {
+      "page_size",
+      function(value)
+        return type(value) == "number" and value % 1 == 0 and value >= 1 and value <= 100
+      end,
+      "integer from 1 to 100",
+    },
+    {
+      "max_width",
+      function(value)
+        return type(value) == "number" and value % 1 == 0 and value >= 4 and value <= 120
+      end,
+      "integer from 4 to 120",
+    },
+  })
   nested_fields(errors, "cache", opts.cache, {
     { "enabled", "boolean" },
     { "backend", "string" },

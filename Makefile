@@ -67,6 +67,11 @@ api-docs: $(MINIDOC) ## Generate API documentation with mini.doc
 		-c "luafile scripts/generate_api_docs.lua" \
 		-c "qa!"
 
+# Reader pages are generated from editable full documents in docs/source/.
+.PHONY: docs
+docs: ## Render reader Markdown and diagram images from full source documents
+	python3 scripts/render_docs.py
+
 .PHONY: docgen
 docgen: ## Generate configuration reference from annotations
 	nvim \
