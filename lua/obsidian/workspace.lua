@@ -170,6 +170,7 @@ Workspace.set = function(workspace)
   local same_root = previous_workspace and tostring(previous_workspace.root) == tostring(dir)
   require("obsidian.cache.volatile").reset_workspace { vaults = same_root == true }
   require("obsidian.cache").setup(options.cache)
+  require("obsidian.bases").setup(options.bases)
 
   -- Setup UI add-ons.
   if options.ui.enabled ~= false then

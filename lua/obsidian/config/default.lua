@@ -450,6 +450,18 @@ return {
     enabled = true,
   },
 
+  ---@class obsidian.config.BasesOpts
+  ---@field auto_render? boolean Automatically show a reading projection; never changes source.
+  ---@field renderer? "auto"|"plain"|"markview"
+  ---@field page_size? integer Rows per page (1-100).
+  ---@field max_width? integer Maximum display column width (4-120).
+  bases = {
+    auto_render = false,
+    renderer = "auto",
+    page_size = 20,
+    max_width = 32,
+  },
+
   ---@class obsidian.config.CacheOpts
   ---@field enabled? boolean
   ---@field backend? string Built-in: "json", "memory". Custom backends can be added with `require("obsidian.cache").register(name, backend)`.

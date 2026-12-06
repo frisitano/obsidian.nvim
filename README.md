@@ -77,6 +77,19 @@ Reading projections can expose `vim.b[buf].document_source.buffer` for note acti
 and relative navigation. The links picker accepts structured visible links without
 adding authored backlinks. Invalid or cyclic source mappings refuse navigation.
 
+### Bases tables
+
+`:Obsidian bases` opens table queries from `.base` files, `base` fences and saved
+view embeds in a source-preserving reading buffer. Enable `cache.enabled` and
+provide Penlight 1.15.0 for Lua 5.1; Markview is optional. Native configuration
+`bases = { auto_render = false, renderer = "auto", page_size = 20, max_width = 32 }`
+keeps automatic reading opt-in. `require("obsidian.bases").parse/query/render`
+provides the Lua API. Queries retain the selected modular engine's note-only cache
+domain. This is a
+bounded compatible table subset, not Desktop Bases or a cell editor. See the
+[Bases guide](docs/Bases.md) for setup, language, navigation and resource limits.
+
+
 ### Keymaps
 
 - `smart_action`, bind to `<CR>` will:
@@ -278,6 +291,10 @@ require("obsidian").setup {
 To configure obsidian.nvim, pass your custom options that are _different_ from [default options](https://github.com/obsidian-nvim/obsidian.nvim/blob/main/lua/obsidian/config/default.lua) to `require"obsidian".setup()`.
 
 ## 🤝 Contributing
+
+Run `make test-deps` to fetch MiniTest and pinned Penlight 1.15.0 into ignored
+`deps/`. Run `make docs` with Python 3, documd 6.0.0 and FFmpeg to generate
+reader guides and figures from the full editable documents in `docs/source/`.
 
 Please read the [CONTRIBUTING](https://github.com/obsidian-nvim/obsidian.nvim/blob/main/CONTRIBUTING.md) guide before submitting a pull request.
 
