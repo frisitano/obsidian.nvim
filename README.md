@@ -65,6 +65,25 @@ Vault-wide block candidates are indexed in memory on first use and updated per n
 
 🔄 **Sync:** [Sync](https://obsidian-nvim.github.io/obsidian.nvim/Sync) support for [Obsidian Sync](https://obsidian.md/help/sync).
 
+### Authored cache and source-preserving views
+
+The existing cache retains authored frontmatter values separately from normalized
+note IDs, aliases and tags, including nested mappings and empty objects. Its
+`capabilities()` reports this contract; older persisted indexes rebuild normally.
+`cache.files.all/find/refresh` includes nonignored regular files with path/stat
+metadata, while note queries remain available through `cache.notes`. Generic files
+have no parsed frontmatter. Directory events refresh or remove their cached children;
+cache reads share one readiness state and generation.
+
+Reading projections can expose `vim.b[buf].document_source.buffer` to retain the
+loaded authored source for note actions and relative navigation. The native links
+picker accepts the visible projection's structured links without adding them to
+authored backlinks. Invalid or cyclic source mappings refuse navigation.
+
+`Note:save` also supports complete `raw_content` bytes under an explicit confined
+root, with exclusive creation and modified-buffer refusal. Ordinary saves retain
+the upstream filesystem writer. See [Native save](docs/native-save.md).
+
 ### Keymaps
 
 - `smart_action`, bind to `<CR>` will:
