@@ -80,7 +80,7 @@ T["links picker includes derived links with entry-relative native selection"] = 
   ]=]
   h.child_wait(
     child,
-    "return vim.api.nvim_buf_get_name(0) == tostring(Obsidian.dir / 'Entries' / 'Target.md')",
+    "return vim.fs.normalize(vim.api.nvim_buf_get_name(0)) == vim.fs.normalize(tostring(Obsidian.dir / 'Entries' / 'Target.md'))",
     { desc = "derived picker navigation" }
   )
   eq(2, child.lua_get "#picked")
