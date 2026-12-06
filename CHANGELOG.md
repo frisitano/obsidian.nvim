@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Index nonignored regular vault files alongside notes and attachments, reconciling directory events and normalized native containment paths.
+
 - Preserve authored frontmatter, nested properties, empty YAML mappings and creation timestamps separately from normalized note identity.
 
 - Use the active workspace for both daily note paths and settings after `:Obsidian workspace`.

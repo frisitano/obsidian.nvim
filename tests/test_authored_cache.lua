@@ -151,7 +151,7 @@ T["JSON reopen retains authored values and invalidates old indexer rows"] = func
   eq(nil, old:get(path))
   old:flush()
   old:close()
-  eq(11, vim.json.decode(table.concat(vim.fn.readfile(filename), "\n")).indexer_version)
+  eq(12, vim.json.decode(table.concat(vim.fn.readfile(filename), "\n")).indexer_version)
 end
 
 T["normal initial scan rebuilds stale rows and refresh retains authored semantics"] = function()
@@ -205,7 +205,7 @@ end
 
 T["capability semantics are fresh data tied to the actual indexer version"] = function()
   local capability = cache.capabilities()
-  eq({ indexer_version = 11, properties = "authored-v1", empty_maps = true }, capability)
+  eq({ indexer_version = 12, properties = "authored-v1", empty_maps = true }, capability)
   eq(require("obsidian.cache.json_backend").INDEXER_VERSION, capability.indexer_version)
   capability.properties = "changed"
   eq("authored-v1", cache.capabilities().properties)

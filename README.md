@@ -71,6 +71,12 @@ The note cache retains authored frontmatter separately from normalized IDs, alia
 and tags, including nested mappings and empty objects. `cache.capabilities()`
 reports this contract; older persisted indexes rebuild normally.
 
+### All-file cache
+
+`cache.files.all/find/refresh` exposes regular-file path/stat metadata through the
+existing backend, readiness and generation. Generic files have no parsed properties.
+Directory events reconcile cached children; note APIs retain their note-only domain.
+
 ### Keymaps
 
 - `smart_action`, bind to `<CR>` will:
