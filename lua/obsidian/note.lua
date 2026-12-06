@@ -980,10 +980,19 @@ end
 ---@return obsidian.Note
 Note.from_cache = function(path, row)
   path = Path.new(path)
-  local metadata = vim.deepcopy(row.properties or {})
-  metadata.id = metadata.id or row.id
-  metadata.aliases = metadata.aliases or vim.deepcopy(row.aliases or {})
-  metadata.tags = metadata.tags or vim.deepcopy(row.tags or {})
+  local info, metadata = Frontmatter.normalize(vim.deepcopy(row.properties or {}), path)
+  metadata.id = info.id or row.id
+  if metadata.id == path.name then
+    metadata.id = nil
+  end
+  metadata.aliases = info.aliases
+  if metadata.aliases == nil or #metadata.aliases == 0 then
+    metadata.aliases = vim.deepcopy(row.aliases or {})
+  end
+  metadata.tags = info.tags
+  if metadata.tags == nil or #metadata.tags == 0 then
+    metadata.tags = vim.deepcopy(row.tags or {})
+  end
   local note = Note.new(nil, nil, nil, path)
   note.metadata = metadata
   return note
@@ -1036,6 +1045,7 @@ end
 ---
 ---@return obsidian.Note note
 ---@return string[] warnings
+---@return table authored Parsed frontmatter, before Note identity/tag/alias normalization.
 Note.from_lines = function(lines, path, opts)
   opts = opts or {}
   path = path and Path.new(path):resolve()
@@ -1127,8 +1137,10 @@ Note.from_lines = function(lines, path, opts)
   -- Parse the frontmatter YAML.
   local metadata = {}
   local frontmatter_elements = {}
+  local authored = vim.empty_dict()
   if #frontmatter_lines > 0 then
-    info, metadata, warnings, frontmatter_elements = Frontmatter.parse(frontmatter_lines, path, { base_row = 1 })
+    info, metadata, warnings, frontmatter_elements, authored =
+      Frontmatter.parse(frontmatter_lines, path, { base_row = 1 })
   end
 
   local id, aliases, tags = info.id, info.aliases, info.tags
@@ -1151,7 +1163,7 @@ Note.from_lines = function(lines, path, opts)
   n.block_candidates = block_candidates
   n.sections = sections
   -- TODO: reflect the warnings in `:Obsidian check`
-  return n, warnings
+  return n, warnings, authored
 end
 
 --- Check if a line matches a frontmatter boundary.

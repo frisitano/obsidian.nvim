@@ -65,6 +65,12 @@ Vault-wide block candidates are indexed in memory on first use and updated per n
 
 🔄 **Sync:** [Sync](https://obsidian-nvim.github.io/obsidian.nvim/Sync) support for [Obsidian Sync](https://obsidian.md/help/sync).
 
+### Authored cache properties
+
+The note cache retains authored frontmatter separately from normalized IDs, aliases
+and tags, including nested mappings and empty objects. `cache.capabilities()`
+reports this contract; older persisted indexes rebuild normally.
+
 ### Keymaps
 
 - `smart_action`, bind to `<CR>` will:

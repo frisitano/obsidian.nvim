@@ -12,6 +12,21 @@ local ignore = require "obsidian.ignore"
 local M = {}
 M.find_files = require("obsidian.cache.api").find_files
 
+---@class obsidian.cache.Capabilities
+---@field indexer_version integer Persisted rows from older indexers are rebuilt normally.
+---@field properties "authored-v1" Parsed frontmatter values, not normalized Note identity fields.
+---@field empty_maps boolean Empty mappings retain Neovim dictionary markers.
+
+---Describe the producing cache semantics, independent of labels, readiness or query generation.
+---@return obsidian.cache.Capabilities
+function M.capabilities()
+  return {
+    indexer_version = require("obsidian.cache.json_backend").INDEXER_VERSION,
+    properties = "authored-v1",
+    empty_maps = true,
+  }
+end
+
 ---@class obsidian.cache.Backend
 ---@field open fun(opts: table): obsidian.cache.Store
 
@@ -25,6 +40,7 @@ M.find_files = require("obsidian.cache.api").find_files
 
 ---@class obsidian.cache.FileStat
 ---@field size integer
+---@field ctime_sec? integer
 ---@field mtime_sec integer
 ---@field mtime_nsec integer
 
@@ -33,7 +49,7 @@ M.find_files = require("obsidian.cache.api").find_files
 ---@field stat obsidian.cache.FileStat
 ---@field aliases? string[]
 ---@field tags? string[]
----@field properties? table<string, any>
+---@field properties? table<string, any> Authored parsed frontmatter; normalized Note fields live separately.
 ---@field links_out? table[]
 ---@field tasks? table[]
 
@@ -464,6 +480,8 @@ function M.shutdown()
     end)
   end
   state = nil
+  -- A replacement cache is a new version even when its initial scan is empty.
+  generation = generation + 1
 end
 
 -- ──────────────────────────────────────────────────────────────────────────────
