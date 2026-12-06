@@ -840,4 +840,34 @@ T["diagnostic and empty table sections retain their own help"] = function()
   eq(true, content(viewer):find("No matching notes", 1, true) ~= nil)
 end
 
+T["native realpath separators preserve embeds and captured-root row navigation"] = function()
+  h.write(yaml, dir / "tasks.base")
+  vim.api.nvim_buf_set_lines(source, 0, -1, false, { "![[tasks.base#Tasks]]" })
+  local realpath, normalize = vim.uv.fs_realpath, vim.fs.normalize
+  vim.uv.fs_realpath = function(path, ...)
+    local real = realpath(path, ...)
+    return real and real:gsub("/", "\\") or real
+  end
+  vim.fs.normalize = function(path, opts)
+    if path:find("\\", 1, true) then
+      opts = vim.tbl_extend("force", opts or {}, { win = true })
+    end
+    return normalize(path, opts)
+  end
+  local ok, err = pcall(function()
+    viewer = render.open(source)
+    eq(true, content(viewer):find("Second", 1, true) ~= nil)
+    for row, line in ipairs(vim.api.nvim_buf_get_lines(viewer, 0, -1, false)) do
+      if line:find("Second", 1, true) then
+        vim.api.nvim_win_set_cursor(0, { row, 0 })
+        render.open_row(viewer)
+        break
+      end
+    end
+    eq(normalize(tostring(dir / "B.md")), normalize(vim.api.nvim_buf_get_name(0)))
+    vim.api.nvim_buf_delete(0, { force = true })
+  end)
+  vim.uv.fs_realpath, vim.fs.normalize = realpath, normalize
+  assert(ok, err)
+end
 return T

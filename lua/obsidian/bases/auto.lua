@@ -18,8 +18,8 @@ local function source_buffer(buf)
   if not Obsidian or not Obsidian.dir then
     return false
   end
-  local root = vim.uv.fs_realpath(tostring(Obsidian.dir)) or vim.fs.normalize(tostring(Obsidian.dir))
-  local real = vim.uv.fs_realpath(path) or vim.fs.normalize(path)
+  local root = vim.fs.normalize(vim.uv.fs_realpath(tostring(Obsidian.dir)) or tostring(Obsidian.dir)):gsub("/+$", "")
+  local real = vim.fs.normalize(vim.uv.fs_realpath(path) or path)
   if real:sub(1, #root + 1) ~= root .. "/" then
     return false
   end

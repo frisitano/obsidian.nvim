@@ -539,3 +539,7 @@ the expression-evaluation boundary shown above. An explicit nil guard precedes
 offset parsing; invalid dates and offsets still fail, and explicit offsets remain
 independent of local daylight-saving rules. It changes no cache ownership,
 projection, navigation or source/view transition.
+
+Native resolved paths are normalized before vault-boundary checks and embedded
+definition tracking. This preserves Windows navigation and refresh while retaining
+the captured-root boundary shown in the reading-view lifecycle.

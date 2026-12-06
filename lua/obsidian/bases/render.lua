@@ -31,7 +31,7 @@ local function source_context(buf)
 end
 
 local function vault_root()
-  return (vim.uv.fs_realpath(tostring(Obsidian.dir)) or vim.fs.normalize(tostring(Obsidian.dir))):gsub("/+$", "")
+  return vim.fs.normalize(vim.uv.fs_realpath(tostring(Obsidian.dir)) or tostring(Obsidian.dir)):gsub("/+$", "")
 end
 
 local function base_path(target, source)
@@ -39,6 +39,7 @@ local function base_path(target, source)
   local candidates = { vim.fs.joinpath(vim.fs.dirname(source), target), vim.fs.joinpath(root, target) }
   for _, candidate in ipairs(candidates) do
     local real = vim.uv.fs_realpath(candidate)
+    real = real and vim.fs.normalize(real)
     if real and real:sub(1, #root + 1) == root .. "/" and real:match "%.base$" then
       return real
     end
@@ -384,6 +385,7 @@ local function open_target(root, target)
   end
   local path = vim.fs.joinpath(root, target.path)
   local candidate = vim.uv.fs_realpath(path) or vim.uv.fs_realpath(path .. ".md")
+  candidate = candidate and vim.fs.normalize(candidate)
   if not candidate or candidate:sub(1, #root + 1) ~= root .. "/" then
     return
   end
@@ -642,7 +644,7 @@ function M.open(source, opts)
         return
       end
       local path = vim.uv.fs_realpath(vim.api.nvim_buf_get_name(event.buf))
-      if path and state.base_paths[path] then
+      if path and state.base_paths[vim.fs.normalize(path)] then
         queue(buf)
       end
     end,

@@ -121,4 +121,24 @@ for _, key in ipairs { "o", "c" } do
   end
 end
 
+T["native realpath separators permit automatic reading views"] = function()
+  start("table.base", definition, {
+    [[local realpath, normalize = vim.uv.fs_realpath, vim.fs.normalize
+      vim.uv.fs_realpath = function(path, ...)
+        local real = realpath(path, ...)
+        return real and real:gsub("/", "\\") or real
+      end
+      vim.fs.normalize = function(path, opts)
+        if path:find("\\", 1, true) then
+          opts = vim.tbl_extend("force", opts or {}, { win = true })
+        end
+        return normalize(path, opts)
+      end]],
+  })
+  viewer()
+  eq(
+    true,
+    child.lua_get "vim.tbl_contains(require('obsidian.bases').metadata(vim.api.nvim_get_current_buf()).rows, 'Item.md')"
+  )
+end
 return T
