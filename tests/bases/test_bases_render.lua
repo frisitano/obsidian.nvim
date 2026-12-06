@@ -844,9 +844,13 @@ T["native realpath separators preserve embeds and captured-root row navigation"]
   h.write(yaml, dir / "tasks.base")
   vim.api.nvim_buf_set_lines(source, 0, -1, false, { "![[tasks.base#Tasks]]" })
   local realpath, normalize = vim.uv.fs_realpath, vim.fs.normalize
+  local native_root = normalize(assert(realpath(tostring(dir))))
   vim.uv.fs_realpath = function(path, ...)
     local real = realpath(path, ...)
-    return real and real:gsub("/", "\\") or real
+    if real and (normalize(real) == native_root or vim.startswith(normalize(real), native_root .. "/")) then
+      return (real:gsub("/", "\\"))
+    end
+    return real
   end
   vim.fs.normalize = function(path, opts)
     if path:find("\\", 1, true) then

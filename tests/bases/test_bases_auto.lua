@@ -122,19 +122,27 @@ for _, key in ipairs { "o", "c" } do
 end
 
 T["native realpath separators permit automatic reading views"] = function()
-  start("table.base", definition, {
-    [[local realpath, normalize = vim.uv.fs_realpath, vim.fs.normalize
-      vim.uv.fs_realpath = function(path, ...)
-        local real = realpath(path, ...)
-        return real and real:gsub("/", "\\") or real
+  start("Plain.md", { "# Ordinary note" })
+  child.lua [[
+    require("obsidian.bases.render")
+    require("pl.data")
+    local realpath, normalize = vim.uv.fs_realpath, vim.fs.normalize
+    local native_root = normalize(assert(realpath(tostring(Obsidian.dir))))
+    vim.uv.fs_realpath = function(path, ...)
+      local real = realpath(path, ...)
+      if real and (normalize(real) == native_root or vim.startswith(normalize(real), native_root .. "/")) then
+        return (real:gsub("/", "\\"))
       end
-      vim.fs.normalize = function(path, opts)
-        if path:find("\\", 1, true) then
-          opts = vim.tbl_extend("force", opts or {}, { win = true })
-        end
-        return normalize(path, opts)
-      end]],
-  })
+      return real
+    end
+    vim.fs.normalize = function(path, opts)
+      if path:find("\\", 1, true) then
+        opts = vim.tbl_extend("force", opts or {}, { win = true })
+      end
+      return normalize(path, opts)
+    end
+  ]]
+  child.cmd("edit " .. root .. "/table.base")
   viewer()
   eq(
     true,
