@@ -530,7 +530,8 @@ own validation.
 - `lua/obsidian/commands/bases.lua` and native `bases` config: command dispatch and validated viewer options.
 
 The engine originates from standalone modular root `4b246292`; native integration
-is based on the non-Sync port `c5dfb2d4`. Queries use the ready note cache; generic regular files are outside the query domain. No external standalone
+is based on the non-Sync port `c5dfb2d4`. Queries use the ready note cache;
+generic regular files are outside the query domain. No external standalone
 Bases plugin or Snacks is required at runtime.
 
 The timezone narrowing correction in `functions.lua` keeps date conversion inside

@@ -92,7 +92,7 @@ T["native notes query domain does not silently include generic cached files"] = 
   vim.fn.writefile({ "opaque" }, root .. "/artifact.bin")
   setup { cache = { enabled = true, backend = "memory" } }
   h.child_wait(child, "return require('obsidian.cache').is_ready()", { desc = "notes-domain cache" })
-  eq(nil, child.lua_get("require('obsidian.cache').notes.find(...)", { root .. "/artifact.bin" }))
+  eq(true, child.lua_get("require('obsidian.cache').notes.find(...) == nil", { root .. "/artifact.bin" }))
   eq(1, child.lua_get "#assert(require('obsidian.bases').query({views={{type='table',order={'file.name'}}}})).rows")
 end
 return T
