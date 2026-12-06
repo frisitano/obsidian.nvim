@@ -62,6 +62,7 @@ end
 ---@toc_entry obsidian.Note
 ---
 ---@class obsidian.Note
+---@field RAW_CONTENT_VERSION integer
 ---
 ---@field id string
 ---@field title string readable name for note
@@ -139,6 +140,13 @@ local Note = {}
 ---@field frontmatter? table
 --- Replace body content without applying a template. Mutually exclusive with update_content.
 ---@field content? string|string[]
+--- Complete validated Markdown bytes, bypassing body/frontmatter reconstruction.
+--- Rejects modified destination buffers, even when check_buffers is false.
+---@field raw_content? string
+--- Required canonical absolute nontraversing root for raw_content.
+---@field root? string
+--- Create exclusively; supported only with raw_content. Existing paths refuse.
+---@field exclusive? boolean
 --- A function to update the contents of the note. This takes a list of lines representing the text to be written
 --- excluding frontmatter, and returns the lines that will actually be written (again excluding frontmatter).
 ---@field update_content? fun(lines: string[]): string[]
@@ -980,10 +988,19 @@ end
 ---@return obsidian.Note
 Note.from_cache = function(path, row)
   path = Path.new(path)
-  local metadata = vim.deepcopy(row.properties or {})
-  metadata.id = metadata.id or row.id
-  metadata.aliases = metadata.aliases or vim.deepcopy(row.aliases or {})
-  metadata.tags = metadata.tags or vim.deepcopy(row.tags or {})
+  local info, metadata = Frontmatter.normalize(vim.deepcopy(row.properties or {}), path)
+  metadata.id = info.id or row.id
+  if metadata.id == path.name then
+    metadata.id = nil
+  end
+  metadata.aliases = info.aliases
+  if metadata.aliases == nil or #metadata.aliases == 0 then
+    metadata.aliases = vim.deepcopy(row.aliases or {})
+  end
+  metadata.tags = info.tags
+  if metadata.tags == nil or #metadata.tags == 0 then
+    metadata.tags = vim.deepcopy(row.tags or {})
+  end
   local note = Note.new(nil, nil, nil, path)
   note.metadata = metadata
   return note
@@ -1036,6 +1053,7 @@ end
 ---
 ---@return obsidian.Note note
 ---@return string[] warnings
+---@return table authored Parsed frontmatter, before Note identity/tag/alias normalization.
 Note.from_lines = function(lines, path, opts)
   opts = opts or {}
   path = path and Path.new(path):resolve()
@@ -1127,8 +1145,10 @@ Note.from_lines = function(lines, path, opts)
   -- Parse the frontmatter YAML.
   local metadata = {}
   local frontmatter_elements = {}
+  local authored = vim.empty_dict()
   if #frontmatter_lines > 0 then
-    info, metadata, warnings, frontmatter_elements = Frontmatter.parse(frontmatter_lines, path, { base_row = 1 })
+    info, metadata, warnings, frontmatter_elements, authored =
+      Frontmatter.parse(frontmatter_lines, path, { base_row = 1 })
   end
 
   local id, aliases, tags = info.id, info.aliases, info.tags
@@ -1151,7 +1171,7 @@ Note.from_lines = function(lines, path, opts)
   n.block_candidates = block_candidates
   n.sections = sections
   -- TODO: reflect the warnings in `:Obsidian check`
-  return n, warnings
+  return n, warnings, authored
 end
 
 --- Check if a line matches a frontmatter boundary.
@@ -1320,6 +1340,9 @@ Note.write = function(self, opts)
   return self
 end
 
+-- Capability for callers that must refuse older implementations before writing.
+Note.RAW_CONTENT_VERSION = 2
+
 --- Save the note to a file.
 --- In general this only updates the frontmatter and header, leaving the rest of the contents unchanged
 --- unless you use the `update_content()` callback.
@@ -1330,10 +1353,24 @@ Note.save = function(self, opts)
   opts = vim.tbl_extend("keep", opts or {}, { check_buffers = true })
 
   assert(self.path, "a path is required")
+  if opts.raw_content ~= nil then
+    assert(type(opts.raw_content) == "string", "raw_content must be a string")
+    assert(type(opts.root) == "string", "raw_content requires its confined root")
+    assert(
+      opts.content == nil and opts.update_content == nil and opts.frontmatter == nil and opts.insert_frontmatter == nil,
+      "raw_content cannot reconstruct frontmatter/body"
+    )
+  else
+    assert(not opts.exclusive, "exclusive requires raw_content")
+  end
 
   local path = assert(opts.path or self.path, "no valid path for save")
-  local save_path = Path.new(path):resolve()
-  assert(save_path:parent()):mkdir { parents = true, exist_ok = true }
+  local requested_path = Path.new(path)
+  -- Raw paths stay lexical until the descriptor-relative open under opts.root.
+  local save_path = opts.raw_content ~= nil and requested_path or requested_path:resolve()
+  if opts.raw_content == nil then
+    assert(save_path:parent()):mkdir { parents = true, exist_ok = true }
+  end
 
   local function buffer_matches_save_path(bufnr)
     local name = vim.api.nvim_buf_get_name(bufnr)
@@ -1356,6 +1393,24 @@ Note.save = function(self, opts)
       source_bufnr = bufnr
       break
     end
+  end
+
+  if opts.raw_content ~= nil then
+    assert(not source_bufnr, "refusing to overwrite modified destination buffer")
+    require("obsidian.posix_write").write(
+      tostring(save_path),
+      opts.raw_content,
+      assert(opts.root, "raw_content requires its confined root"),
+      opts.exclusive
+    )
+    if opts.check_buffers then
+      for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+        if buffer_matches_save_path(bufnr) then
+          vim.cmd.checktime(bufnr)
+        end
+      end
+    end
+    return vim.split(opts.raw_content, "\n", { plain = true })
   end
 
   ---@type string[]

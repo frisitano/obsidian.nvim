@@ -51,23 +51,13 @@ M.dump = function(t, order)
   return lines
 end
 
---- Parse and validate info from frontmatter.
----
----@param frontmatter_lines string[] YAML body, without the boundary lines.
+---Normalize parsed frontmatter for Note/navigation APIs, without modifying the source mapping.
+---@param data table
 ---@param path string|obsidian.Path?
----@param opts obsidian.yaml.ParseOpts?
----@return { id: string|?, tags: string[]|?, aliases: string[]|? }
----@return table<string, any> metadata
+---@return { id: string|?, tags: string[]|?, aliases: string[]|? } info
+---@return table metadata
 ---@return string[] errors
----@return obsidian.yaml.Element[] elements Raw scalar occurrences before validation/normalization.
-M.parse = function(frontmatter_lines, path, opts)
-  local ok, data, _, elements = pcall(yaml.loads, frontmatter_lines, opts)
-  if type(data) ~= "table" then
-    data = {}
-  end
-  if not ok then
-    return {}, {}, {}, {}
-  end
+M.normalize = function(data, path)
   local metadata, ret, errors = {}, {}, {}
   for k, v in pairs(data) do
     if validator[k] ~= nil then
@@ -81,8 +71,28 @@ M.parse = function(frontmatter_lines, path, opts)
       metadata[k] = v
     end
   end
+  return ret, metadata, errors
+end
 
-  return ret, metadata, errors, elements
+---Parse once, returning authored values separately from normalized Note metadata.
+---@param frontmatter_lines string[]
+---@param path string|obsidian.Path?
+---@param opts obsidian.yaml.ParseOpts?
+---@return { id: string|?, tags: string[]|?, aliases: string[]|? } info
+---@return table metadata
+---@return string[] errors
+---@return obsidian.yaml.Element[] elements
+---@return table authored
+M.parse = function(frontmatter_lines, path, opts)
+  local ok, data, _, elements = pcall(yaml.loads, frontmatter_lines, opts)
+  if not ok then
+    return {}, {}, {}, {}, vim.empty_dict()
+  end
+  if type(data) ~= "table" then
+    data = vim.empty_dict()
+  end
+  local info, metadata, errors = M.normalize(data, path)
+  return info, metadata, errors, elements, data
 end
 
 return M
