@@ -135,7 +135,10 @@ T["row opening resolves only existing vault notes"] = function()
       break
     end
   end
-  eq(vim.uv.fs_realpath(tostring(dir / "B.md")), vim.api.nvim_buf_get_name(0))
+  eq(
+    vim.fs.normalize(assert(vim.uv.fs_realpath(tostring(dir / "B.md")))),
+    vim.fs.normalize(vim.api.nvim_buf_get_name(0))
+  )
   vim.api.nvim_buf_delete(0, { force = true })
 end
 T["missing dependency cache and invalid queries show errors without source writes"] = function()
