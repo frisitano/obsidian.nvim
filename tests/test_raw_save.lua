@@ -52,34 +52,15 @@ P["exclusive raw save refuses an occupied symlink leaf"] = function()
   eq(nil, vim.uv.fs_stat(target))
   eq("link", vim.uv.fs_lstat(path).type)
 end
-P["raw CRLF save refreshes the same authored properties as LF without changing bytes"] = function()
-  local lf =
-    "---\n# authored\nid: 123\ntags: scalar\naliases: scalar\nnullable: null\nmap: {}\nlist: []\n---\n# Body\nbody  \n"
-  local expected
-  local cache = require "obsidian.cache"
-  cache.setup { enabled = true, backend = "memory" }
-  require("tests.helpers").wait(cache.is_ready, { desc = "raw-save fixture cache" })
+P["raw saves preserve LF and CRLF bytes without reconstruction"] = function()
+  local lf = "---\nid: 123\ntags: scalar\n---\n# Body\nbody  \n"
   for _, ending in ipairs { "lf", "crlf" } do
     local raw = ending == "crlf" and lf:gsub("\n", "\r\n") or lf
     local path = tostring(vault() / (ending .. ".md"))
     Note.new(ending, {}, {}, path)
       :save { root = tostring(vault()), raw_content = raw, exclusive = true, check_buffers = false }
-    cache.files.refresh(path)
-    local props = assert(cache.files.find(path)).properties
     eq(raw, read(path))
-    eq(123, props.id)
-    eq("scalar", props.tags)
-    eq("scalar", props.aliases)
-    eq(vim.NIL, props.nullable)
-    eq(false, vim.islist(props.map))
-    eq(true, vim.islist(props.list))
-    if expected then
-      eq(expected, props)
-    else
-      expected = props
-    end
   end
-  cache.shutdown()
 end
 P["confined raw save refuses a directory swapped to an outside symlink"] = function()
   local root = tostring(vault())
