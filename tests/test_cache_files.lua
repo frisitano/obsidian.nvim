@@ -241,4 +241,33 @@ T["directory arrivals moves and deletion maintain descendant rows"] = function()
   eq(0, vim.tbl_count(cache.files.all()))
 end
 
+T["native realpath separators preserve contained files and reject sibling roots"] = function()
+  local path = write("N.md", "# Note")
+  start()
+  local realpath, normalize = vim.uv.fs_realpath, vim.fs.normalize
+  local redirect = false
+  vim.uv.fs_realpath = function(value, ...)
+    local actual = realpath(value, ...)
+    if actual and value == path and redirect then
+      actual = normalize(tostring(dir)) .. "-sibling/N.md"
+    end
+    return actual and actual:gsub("/", "\\") or actual
+  end
+  -- Emulate Windows normalization for native-form results on POSIX test hosts.
+  vim.fs.normalize = function(value, opts)
+    if value:find("\\", 1, true) then
+      opts = vim.tbl_extend("force", opts or {}, { win = true })
+    end
+    return normalize(value, opts)
+  end
+  local ok, err = pcall(function()
+    cache.files.refresh(path)
+    eq("note", assert(cache.files.find(path)).kind)
+    redirect = true
+    cache.files.refresh(path)
+    eq(nil, cache.files.find(path))
+  end)
+  vim.uv.fs_realpath, vim.fs.normalize = realpath, normalize
+  assert(ok, err)
+end
 return T

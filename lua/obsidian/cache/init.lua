@@ -106,7 +106,11 @@ local function build_row(abs_path, kind)
   end
   local actual = vim.uv.fs_realpath(abs_path)
   local root = vim.uv.fs_realpath(state.vault)
-  if not actual or not root or not vim.startswith(vim.fs.normalize(actual), vim.fs.normalize(root):gsub("/+$", "") .. "/") then
+  if
+    not actual
+    or not root
+    or not vim.startswith(vim.fs.normalize(actual), vim.fs.normalize(root):gsub("/+$", "") .. "/")
+  then
     return nil
   end
   if kind == "note" then
