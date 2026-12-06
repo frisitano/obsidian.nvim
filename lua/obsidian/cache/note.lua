@@ -9,16 +9,20 @@ local tags = require "obsidian.tag"
 local M = {}
 
 ---@param value any
+---@param depth? integer
 ---@return boolean
-local function is_cacheable_property(value)
+local function is_cacheable_property(value, depth)
   if type(value) ~= "table" then
     return true
   end
-  if not vim.islist(value) or next(value) == nil then
+  depth = depth or 0
+  if depth >= 32 then
     return false
   end
-  for _, item in ipairs(value) do
-    if type(item) == "table" then
+  -- Retain nested YAML properties for dotted queries. Bound recursion and reject
+  -- non-property keys rather than retaining runtime objects in persisted rows.
+  for key, item in pairs(value) do
+    if (type(key) ~= "string" and type(key) ~= "number") or not is_cacheable_property(item, depth + 1) then
       return false
     end
   end
@@ -72,7 +76,7 @@ function M.build(abs_path, _vault_root)
   end
 
   local document = Document.parse(lines)
-  local ok, note = pcall(Note.from_lines, lines, abs_path, {
+  local ok, note, _, authored = pcall(Note.from_lines, lines, abs_path, {
     collect_sections = true,
     max_lines = #lines,
     document = document,
@@ -81,13 +85,7 @@ function M.build(abs_path, _vault_root)
     return nil
   end
 
-  local properties = vim.deepcopy(note.metadata or {})
-  if #note.aliases == 0 then
-    properties.aliases = nil
-  end
-  if #note.tags == 0 then
-    properties.tags = nil
-  end
+  local properties = vim.deepcopy(authored or vim.empty_dict())
   for k, v in pairs(properties) do
     if not is_cacheable_property(v) then
       properties[k] = nil
@@ -152,6 +150,7 @@ function M.build(abs_path, _vault_root)
     kind = "note",
     stat = {
       mtime_sec = stat.mtime.sec,
+      ctime_sec = stat.birthtime and stat.birthtime.sec or nil,
       mtime_nsec = stat.mtime.nsec,
       size = stat.size,
     },
@@ -166,9 +165,7 @@ function M.build(abs_path, _vault_root)
   if #tags_lower > 0 then
     row.tags = tags_lower
   end
-  if next(properties) ~= nil then
-    row.properties = properties
-  end
+  row.properties = properties
   if #headings > 0 then
     row.headings = headings
   end
