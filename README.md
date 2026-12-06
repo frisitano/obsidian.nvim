@@ -298,6 +298,15 @@ To configure obsidian.nvim, pass your custom options that are _different_ from [
 
 ## 🤝 Contributing
 
+Run `make test` with Neovim and Git available. It fetches MiniTest and the exact
+Penlight 1.15.0 revision into ignored `deps/`; `make test-deps` provisions those
+dependencies separately. The test initializer exposes Penlight's pure Lua modules
+to parent and child Neovim processes. This query suite uses `pl.data` without
+LuaFileSystem or a compiled Lua module. Confined raw-save filesystem tests run on
+supported Linux/macOS x64/arm64 hosts; other hosts exercise the explicit ABI
+refusal, alongside the portable save and writer-error cases. CI retains its
+Linux, macOS and Windows matrix.
+
 Full editable guides live under `docs/source/`; reader-facing Markdown under
 `docs/` is generated. Run `make docs` with Python 3, documd 6 and FFmpeg available
 to regenerate the guide and white-backed diagram exports. The renderer also

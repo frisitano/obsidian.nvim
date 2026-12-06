@@ -3,9 +3,9 @@ name: Tests
 on:
   push:
     branches: [main]
-    paths: [ 'lua/**', 'tests/**' ]
+    paths: [ 'lua/**', 'tests/**', 'scripts/minimal_init.lua', 'Makefile', '.github/workflows/test.yml' ]
   pull_request:
-    paths: [ 'lua/**', 'tests/**' ]
+    paths: [ 'lua/**', 'tests/**', 'scripts/minimal_init.lua', 'Makefile', '.github/workflows/test.yml' ]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}

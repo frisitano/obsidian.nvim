@@ -6,6 +6,8 @@ TEST = test/obsidian
 # Depending on your setup you have to override the locations at runtime. E.g.:
 #   make user-docs
 MINITEST = deps/mini.test
+PENLIGHT = deps/penlight-1.15.0
+PENLIGHT_REV = e0bc8f7fce3b6a4fdef3660066f5006bf8456b32
 MINIDOC = deps/mini.doc
 MARKDOC = deps/markdoc.nvim
 NVIM_TREESITTER = deps/nvim-treesitter
@@ -36,8 +38,17 @@ types: ## Type check with EmmyLua
 	VIMRUNTIME=$(VIMRUNTIME) emmylua_check ./lua/ --config .emmyrc.json --warnings-as-errors
 
 .PHONY: test
-test: $(MINITEST)
+test: test-deps
 	nvim --headless --clean --noplugin -u ./scripts/minimal_init.lua -c "lua MiniTest.run()"
+
+.PHONY: test-deps
+test-deps: $(MINITEST) $(PENLIGHT)/.revision-$(PENLIGHT_REV) ## Fetch development-only test dependencies
+
+$(PENLIGHT)/.revision-$(PENLIGHT_REV):
+	mkdir -p deps
+	git clone --depth 1 --branch 1.15.0 https://github.com/lunarmodules/Penlight.git $(PENLIGHT)
+	test "$$(git -C $(PENLIGHT) rev-parse HEAD)" = "$(PENLIGHT_REV)"
+	touch $@
 
 $(MINITEST):
 	mkdir -p deps

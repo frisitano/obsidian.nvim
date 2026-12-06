@@ -1,3 +1,9 @@
+-- Development-only Lua dependency; child Neovim fixtures inherit the same path.
+local penlight = vim.fs.joinpath(vim.uv.cwd(), "deps", "penlight-1.15.0", "lua")
+local penlight_path = penlight .. "/?.lua;" .. penlight .. "/?/init.lua;"
+package.path = penlight_path .. package.path
+vim.env.LUA_PATH = penlight_path .. (vim.env.LUA_PATH or ";;")
+
 -- Add current directory to 'runtimepath' to be able to use 'lua' files
 vim.opt.rtp:append(vim.uv.cwd())
 -- Add 'mini.nvim' to 'runtimepath' to be able to use 'mini.test'

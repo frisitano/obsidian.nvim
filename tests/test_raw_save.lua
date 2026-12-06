@@ -2,6 +2,9 @@ local Note = require "obsidian.note"
 local fs = require "obsidian.fs"
 local T = dofile("tests/helpers.lua").temp_vault
 local eq = MiniTest.expect.equality
+local ffi = require "ffi"
+local supported = (ffi.os == "OSX" or ffi.os == "Linux") and (ffi.arch == "x64" or ffi.arch == "arm64")
+local P = MiniTest.new_set()
 local function vault()
   return require("obsidian.path").new(assert(vim.uv.fs_realpath(tostring(Obsidian.dir))))
 end
@@ -11,7 +14,19 @@ local function read(path)
   assert(file:close())
   return bytes
 end
-T["raw save preserves authored bytes and exclusive collision and permissions"] = function()
+if supported then
+  T["supported POSIX filesystem"] = P
+else
+  T["unsupported ABI refuses raw save without creating a destination"] = function()
+    local path = tostring(vault() / "unsupported.md")
+    local note = Note.new("unsupported", {}, {}, path)
+    local ok, err = pcall(note.save, note, { root = tostring(vault()), raw_content = "raw", check_buffers = false })
+    eq(false, ok)
+    assert(tostring(err):find("supported Linux/macOS x64/arm64 ABI", 1, true))
+    eq(nil, vim.uv.fs_stat(path))
+  end
+end
+P["raw save preserves authored bytes and exclusive collision and permissions"] = function()
   local path = tostring(vault() / "raw.md")
   local raw =
     "---\r\n# authored\r\nid: 123\r\ntags: scalar\r\naliases: scalar\r\nnullable: null\r\nmap: {}\r\nlist: []\r\n---\r\nbody  "
@@ -25,7 +40,7 @@ T["raw save preserves authored bytes and exclusive collision and permissions"] =
   eq("", read(path))
   eq(384, vim.uv.fs_stat(path).mode % 512)
 end
-T["exclusive raw save refuses an occupied symlink leaf"] = function()
+P["exclusive raw save refuses an occupied symlink leaf"] = function()
   local path = tostring(vault() / "occupied.md")
   local target = tostring(vault() / "target.md")
   assert(vim.uv.fs_symlink(target, path))
@@ -37,7 +52,7 @@ T["exclusive raw save refuses an occupied symlink leaf"] = function()
   eq(nil, vim.uv.fs_stat(target))
   eq("link", vim.uv.fs_lstat(path).type)
 end
-T["raw CRLF save refreshes the same authored properties as LF without changing bytes"] = function()
+P["raw CRLF save refreshes the same authored properties as LF without changing bytes"] = function()
   local lf =
     "---\n# authored\nid: 123\ntags: scalar\naliases: scalar\nnullable: null\nmap: {}\nlist: []\n---\n# Body\nbody  \n"
   local expected
@@ -66,7 +81,7 @@ T["raw CRLF save refreshes the same authored properties as LF without changing b
   end
   cache.shutdown()
 end
-T["confined raw save refuses a directory swapped to an outside symlink"] = function()
+P["confined raw save refuses a directory swapped to an outside symlink"] = function()
   local root = tostring(vault())
   local swap, retained = root .. "/Swap", root .. "/Retained"
   local outside = root .. "-outside"
@@ -83,7 +98,7 @@ T["confined raw save refuses a directory swapped to an outside symlink"] = funct
   eq("inside", read(retained .. "/Note.md"))
   vim.fn.delete(outside, "rf")
 end
-T["confined raw save stays on opened inode after parent swap"] = function()
+P["confined raw save stays on opened inode after parent swap"] = function()
   local root = tostring(vault())
   local swap, retained = root .. "/Swap", root .. "/Retained"
   local outside = root .. "-outside"
@@ -105,8 +120,7 @@ T["confined raw save stays on opened inode after parent swap"] = function()
   eq("intended", read(retained .. "/Note.md"))
   vim.fn.delete(outside, "rf")
 end
-T["confined descriptors are CLOEXEC nonblocking and closed on thrown truncate failure"] = function()
-  local ffi = require "ffi"
+P["confined descriptors are CLOEXEC nonblocking and closed on thrown truncate failure"] = function()
   ffi.cdef [[int fcntl(int fd, int cmd, ...);]]
   local path = tostring(vault() / "failure.md")
   fs.write_file(path, "preserved")

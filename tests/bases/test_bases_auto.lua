@@ -8,7 +8,7 @@ local function start(name, lines, extra)
   local init = {
     "package.path=" .. string.format(
       "%q",
-      vim.uv.cwd() .. "/deps/penlight/lua/?.lua;" .. vim.uv.cwd() .. "/deps/penlight/lua/?/init.lua;"
+      vim.uv.cwd() .. "/deps/penlight-1.15.0/lua/?.lua;" .. vim.uv.cwd() .. "/deps/penlight-1.15.0/lua/?/init.lua;"
     ) .. "..package.path",
     "vim.opt.rtp:prepend(" .. string.format("%q", vim.uv.cwd()) .. ")",
     "vim.opt.rtp:append(" .. string.format("%q", vim.env.OBSIDIAN_NVIM_PATH or "deps/obsidian.nvim") .. ")",
