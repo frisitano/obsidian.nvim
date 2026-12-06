@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Resolve projected-buffer actions and visible links through their loaded authored source, preserving unsaved links and relative entry context.
+
 - Preserve authored frontmatter, nested properties, empty YAML mappings and creation timestamps separately from normalized note identity.
 
 - Use the active workspace for both daily note paths and settings after `:Obsidian workspace`.

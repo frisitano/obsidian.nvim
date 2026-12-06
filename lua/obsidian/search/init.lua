@@ -601,7 +601,17 @@ M.find_links = function(note)
   ---@type table<string, boolean>
   local found = {}
   local path = assert(note.path, "note has no path")
-  local lines = assert(fs.read_lines(path))
+  local bufnr = note.bufnr
+  local lines
+  if bufnr and vim.api.nvim_buf_is_loaded(bufnr) and vim.api.nvim_buf_get_name(bufnr) == tostring(path) then
+    lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  else
+    lines = fs.read_lines(path)
+    if not lines then
+      return matches
+    end
+  end
+
   local document = Document.parse(lines)
 
   local parse_refs = require "obsidian.parse.refs"

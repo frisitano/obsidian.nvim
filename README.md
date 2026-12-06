@@ -71,6 +71,12 @@ The note cache retains authored frontmatter separately from normalized IDs, alia
 and tags, including nested mappings and empty objects. `cache.capabilities()`
 reports this contract; older persisted indexes rebuild normally.
 
+### Source-aware reading views
+
+Reading projections can expose `vim.b[buf].document_source.buffer` for note actions
+and relative navigation. The links picker accepts structured visible links without
+adding authored backlinks. Invalid or cyclic source mappings refuse navigation.
+
 ### Keymaps
 
 - `smart_action`, bind to `<CR>` will:
